@@ -26,7 +26,7 @@ function ResultsScreenComponent({
   // Animate stars appearing
   useEffect(() => {
     if (result.success) {
-      const timers: NodeJS.Timeout[] = [];
+      const timers: ReturnType<typeof setTimeout>[] = [];
       for (let i = 1; i <= result.stars; i++) {
         timers.push(setTimeout(() => setShowStars(i), i * 400));
       }

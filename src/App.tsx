@@ -15,8 +15,11 @@ import { TutorialOverlay } from './components/TutorialOverlay';
 import { HedgeControls } from './components/HedgeControls';
 import { MarginIndicator } from './components/MarginIndicator';
 import { HelpModal } from './components/HelpModal';
+import { OnboardingModal } from './components/OnboardingModal';
 import { getLevel } from './game/levels';
 import { getSkewAdvice } from './simulation/skewAdvisor';
+
+const ONBOARDING_STORAGE_KEY = 'mm-simulator-onboarding-seen';
 
 function App() {
   const {
@@ -57,6 +60,14 @@ function App() {
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(() => {
+    // Show onboarding on first visit
+    try {
+      return !localStorage.getItem(ONBOARDING_STORAGE_KEY);
+    } catch {
+      return true;
+    }
+  });
   const lastTickRef = useRef<number>(0);
   const countdownIntervalRef = useRef<number | null>(null);
   
@@ -186,6 +197,26 @@ function App() {
     resetSimulation();
   }, [goToSandbox, resetSimulation]);
 
+  const handleCloseOnboarding = useCallback(() => {
+    setIsOnboardingOpen(false);
+    try {
+      localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+    } catch {
+      // Ignore localStorage errors
+    }
+  }, []);
+
+  const handleOnboardingPlayCampaign = useCallback(() => {
+    handleCloseOnboarding();
+    goToLevelSelect();
+  }, [handleCloseOnboarding, goToLevelSelect]);
+
+  const handleOnboardingStartSandbox = useCallback(() => {
+    handleCloseOnboarding();
+    goToSandbox();
+    resetSimulation();
+  }, [handleCloseOnboarding, goToSandbox, resetSimulation]);
+
   // Render based on game mode
   if (gameState.mode === 'level_select') {
     return (
@@ -306,6 +337,15 @@ function App() {
               </div>
               
               <div className="flex items-center gap-4">
+                <button
+                  onClick={() => setIsOnboardingOpen(true)}
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-terminal-muted hover:text-white hover:bg-terminal-border transition-colors"
+                  title="Show intro"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </button>
                 <button
                   onClick={() => setIsHelpOpen(true)}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-terminal-muted hover:text-white hover:bg-terminal-border transition-colors"
@@ -433,6 +473,15 @@ function App() {
         </div>
 
       </main>
+
+      {/* Onboarding Modal */}
+      {isOnboardingOpen && (
+        <OnboardingModal
+          onClose={handleCloseOnboarding}
+          onPlayCampaign={handleOnboardingPlayCampaign}
+          onStartSandbox={handleOnboardingStartSandbox}
+        />
+      )}
 
       {/* Help Modal */}
       {isHelpOpen && (

@@ -9,7 +9,7 @@ import { SimulationState, PnLPoint, Trade } from '../simulation/types';
 function calculateRiskMetrics(
   pnlHistory: PnLPoint[],
   trades: Trade[],
-  timeElapsedSeconds: number
+  _timeElapsedSeconds: number
 ): {
   sharpeRatio: number;
   profitFactor: number;

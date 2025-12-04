@@ -409,7 +409,6 @@ function executeTrade(
   
   // Slippage: how far was our fill from theoretical mid?
   // If we bought at bid and price immediately dropped, that's adverse selection
-  const theoreticalMid = state.quote.mid;
   let slippage = 0;
   if (direction === 'BUY') {
     // We bought - slippage is how much above fair value we paid
@@ -875,7 +874,7 @@ function calculatePriceStdDev(prices: number[]): number {
 /**
  * Update competing market maker quotes
  */
-function updateCompetitorQuotes(state: SimulationState, now: number): SimulationState {
+function updateCompetitorQuotes(state: SimulationState, _now: number): SimulationState {
   const { config, truePrice, recentVolatility } = state;
   const competitors: typeof state.competitorQuotes = [];
   
@@ -1106,16 +1105,6 @@ export function executeHedge(state: SimulationState): SimulationState {
   // Calculate cash change
   const cashChange = direction === 'SELL' ? price * size : -price * size;
   const newCash = cash + cashChange;
-  
-  // Calculate realized P&L
-  let realizedPnL = 0;
-  if (direction === 'SELL' && inventory > 0) {
-    // Closing long position
-    realizedPnL = (price - state.averageEntryPrice) * size;
-  } else if (direction === 'BUY' && inventory < 0) {
-    // Closing short position
-    realizedPnL = (state.averageEntryPrice - price) * size;
-  }
   
   // Create trade record
   const trade: Trade = {

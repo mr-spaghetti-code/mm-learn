@@ -259,7 +259,7 @@ export function useGameState() {
       if (newValue <= 0) {
         // Start the level!
         const level = prev.currentLevel;
-        const hasTutorial = level?.tutorialSteps && level.tutorialSteps.length > 0;
+        const hasTutorial = !!(level?.tutorialSteps && level.tutorialSteps.length > 0);
         return {
           ...prev,
           mode: 'playing',

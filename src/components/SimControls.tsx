@@ -115,7 +115,7 @@ function SimControlsComponent({
         </div>
 
         {/* Price Source Toggle */}
-        <div className="flex items-center gap-2 border-l border-terminal-border pl-3 ml-1">
+        <div className="flex items-center gap-2 border-l border-terminal-border pl-3 ml-1" data-tutorial-target="priceSource">
           <span className="text-xs text-terminal-muted">Price:</span>
           <div className="flex rounded-lg overflow-hidden border border-terminal-border">
             <button

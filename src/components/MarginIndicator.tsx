@@ -13,7 +13,6 @@ function MarginIndicatorComponent({
   usedMargin,
   availableMargin,
   marginUtilization,
-  totalCapital,
   enabled,
 }: MarginIndicatorProps) {
   if (!enabled) return null;
