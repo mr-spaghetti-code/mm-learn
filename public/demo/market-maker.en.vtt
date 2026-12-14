@@ -1,0 +1,135 @@
+WEBVTT
+
+00:00.550 --> 00:02.610
+You're holding 180 shares.
+
+00:02.870 --> 00:04.720
+Big announcement in five seconds.
+
+00:05.020 --> 00:06.750
+Do you sit tight, or hedge?
+
+00:07.940 --> 00:09.220
+Welcome to Market Maker.
+
+00:09.500 --> 00:11.400
+You run a simulated trading desk.
+
+00:11.700 --> 00:13.480
+You set the bid, where you buy,
+
+00:13.750 --> 00:15.470
+and the ask, where you sell.
+
+00:16.400 --> 00:17.850
+See those shares ahead of us?
+
+00:18.240 --> 00:21.120
+At the same price,
+earlier orders trade first.
+
+00:21.480 --> 00:23.480
+Let's tighten our spread to six cents.
+
+00:24.490 --> 00:27.240
+We buy 50 shares at $99.97,
+
+00:27.500 --> 00:30.200
+then sell them at $100.03.
+
+00:30.560 --> 00:31.630
+That's three dollars.
+
+00:31.970 --> 00:34.310
+After fees, we keep $2.92.
+
+00:35.650 --> 00:37.580
+Now sellers keep hitting our bid.
+
+00:37.900 --> 00:39.300
+We're accumulating stock.
+
+00:39.660 --> 00:41.700
+Lowering both quotes attracts buyers
+
+00:41.730 --> 00:43.420
+and slows down our buying.
+
+00:44.730 --> 00:45.890
+Let's try the Combine.
+
+00:47.270 --> 00:49.610
+A client wants 250 shares.
+
+00:49.970 --> 00:51.210
+Eight seconds to decide.
+
+00:51.540 --> 00:53.100
+Watch what happens when we accept.
+
+00:53.460 --> 00:55.500
+We've gone from long to short.
+
+00:57.000 --> 00:58.170
+More sellers come in.
+
+00:58.430 --> 01:00.380
+We're back to that 180 shares.
+
+01:00.590 --> 01:02.460
+[Desk alert] Data release in five seconds.
+
+01:02.840 --> 01:04.720
+Pulling our quotes stops new fills,
+
+01:04.930 --> 01:06.500
+but we still own the stock.
+
+01:08.240 --> 01:09.150
+There's the news.
+
+01:09.300 --> 01:11.520
+Down 29 cents in one tick.
+
+01:11.970 --> 01:14.750
+We just lost $52.20.
+
+01:16.000 --> 01:18.960
+At the close, we can see
+how much we earned on trades,
+
+01:19.000 --> 01:21.120
+and what inventory cost us.
+
+01:22.200 --> 01:24.500
+Let's rewind to our worst five seconds.
+
+01:25.580 --> 01:26.760
+Click Take Over.
+
+01:30.660 --> 01:33.730
+This time, we sell the index
+against our shares.
+
+01:34.050 --> 01:35.450
+The prices can move apart,
+
+01:35.550 --> 01:37.330
+so there's still some risk.
+
+01:40.100 --> 01:41.150
+Same market.
+
+01:41.300 --> 01:42.600
+One extra hedge.
+
+01:42.980 --> 01:46.690
+We finish $80.10 ahead
+of the original run.
+
+01:51.470 --> 01:54.330
+Send a friend the same challenge
+and compare replays.
+
+01:54.700 --> 01:56.560
+Which decision made the difference?

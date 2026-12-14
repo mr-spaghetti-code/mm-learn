@@ -1,159 +1,69 @@
-# Market Making Simulator
+# Market Maker
 
-A browser-based simulator for learning the fundamentals of market making. I built this because I wanted to understand how market makers actually work — not just the theory from textbooks, but the intuition you develop from actually doing it.
+[Play the game](https://mm-learn-beta.vercel.app) · [Try The Combine on tape ALPHA](https://mm-learn-beta.vercel.app/#desk=v1_3_17808958)
 
-The idea is simple: you're a market maker. You quote a bid (where you'll buy) and an offer (where you'll sell). Orders come in, you get filled, your inventory changes, and the price moves around. Your job is to capture spread while not getting killed by inventory risk or adverse selection. Sounds easy until you try it.
+Market Maker is an independent educational simulation. You run a desk for one fictional stock and a correlated index. Compete with other quotes, decide when to take an incoming block and manage what you carry into the close. The market runs in your browser. Every price, print and event is synthetic.
 
-## Why I Built This
+The original application is preserved in [classic](classic/README.md). Its dependencies and build are separate.
 
-I've been interested in quantitative finance for a while, and market making always seemed like this black box. You read about bid-ask spreads and inventory management in academic papers, but there's a gap between understanding the math and actually feeling what it's like when your position builds up in the wrong direction while the price is moving against you.
+## Start here
 
-Most educational resources either stay at the theoretical level or jump straight to production systems that are way too complex. I wanted something in between — a playground where you can develop intuition for the core tradeoffs without needing a trading account or risking real money.
+Select **Watch demo** on the main menu for a two-minute walkthrough with English captions. It follows a trade from bid to ask, then replays a news event with an index hedge. [Try the same market on tape DOME](https://mm-learn-beta.vercel.app/#desk=v1_3_638438).
 
-## What You'll Learn
+Choose **Opening bell** for a guided minute. A customer selling to your bid adds stock. A buyer lifting your ask removes it. Tighten to win priority, then skew lower to sell inventory or higher to buy it back. Hedge net exposure with the index or pay to cross the stock book. The closing bell liquidates both positions.
 
-### The Core Insight
+| Control | Action |
+| --- | --- |
+| A / D | Tighten or widen the target spread in 2¢ steps |
+| Left / Right | Shift both quotes by 1¢ |
+| C | Reset skew |
+| Z / X | Decrease or increase shares per side |
+| H | Trade the index to offset current net exposure |
+| F | Flatten both legs and reset skew |
+| Space | Pull or restart quotes |
+| Y / N | Take or decline the current block |
+| P / Esc | Pause the desk |
 
-Market making P&L breaks down into two components:
+On a phone, tap **Book** to inspect depth and positions. Point to a candle for its one-second prices and matched volume. Select **How to play** for trading examples. Music and voice start after interaction. Audio, camera motion and render quality are adjustable in Settings.
 
-1. **Spread P&L** — You make money every time you complete a round-trip (buy then sell, or sell then buy). The half-spread is your theoretical edge per trade.
+## Run a challenge
 
-2. **Inventory P&L** — Your open position is exposed to price movements. If you're long 500 shares and the price drops $0.10, you just lost $50, which might be more than all your spread profits.
+Open **The combine**, choose a tape code and use **Copy link**. Each person receives the same external orders, market path and releases. Their execution and inventory depend on their own decisions. After the close, use **Share run** for the exact input replay, or **Export** for JSON with actions, fills, markouts, half-second exposures, scores and equity samples.
 
-The whole game is making sure your spread P&L trends upward while your inventory P&L oscillates around zero. If you nail this, you're thinking like a market maker.
+**Review decision** jumps to just before the largest five-second loss. Select **Take over** to try another response. The alternative is compared against the original run and stays out of local records.
 
-### Adverse Selection
+For an interview, give everyone time with the tutorial and compare the same desk and code. Ask what signal the player acted on, which risk remained after a hedge and what changed when they replayed their toughest five seconds. Each tape has a different difficulty. Allow for repeat play, device differences and chance.
 
-Here's the thing they don't emphasize enough in textbooks: not all fills are created equal.
+The score is an educational heuristic. The player can pause, inspect, retry or edit client-side inputs. Links encode a reproducible action log and have no proof of identity or integrity. There is no candidate database, authentication or global ranking. Avoid treating scores as a validated hiring assessment. The last 30 completed sessions are stored in the current browser.
 
-Some traders are "informed" — they know something you don't (or they're just faster). When they trade against you, they're usually right about the direction. So you get filled, feel good about capturing spread, and then watch the price immediately move against you.
+## Simulation
 
-Wide spreads seem like a good defense, but they mostly deter uninformed traders. Informed traders will still cross your spread because they have an edge. So widening your spread can actually make your average fill more toxic, not less.
+- The clock advances in 100 ms steps. The seeded generator consumes a fixed number of draws per step regardless of player actions. Customer flow clusters, the arrival mix changes by regime, and some customers anticipate moves. Impact from informed flow is exogenous to player decisions.
+- Five competing liquidity levels per side replenish around a moving midpoint. Better prices execute first. Older orders win ties and partial quantities remain in queue. Orders reprice after a delay. Fast flow can trade against a stale quote. A passive order stays at least one tick from the mid on submission, so large skew can widen the effective spread.
+- Limits cap stock independently of the index position. A correlated index has basis noise and can lead scheduled releases. Index trades cross one cent plus fees. Flattening consumes displayed rival depth, with a ten-cent fallback beyond that depth. Quote fills cost 0.08¢ per share, blocks 0.15¢ and hedge or sweep fills 0.25¢.
+- Cash plus marked stock and index positions determines equity. The report reconciles execution edge at the reference mid, stock moves, index moves, crossing costs and fees. A two-second markout compares a quote fill to the midpoint twenty ticks later. Fills without that full observation window are excluded.
+- Profit contributes up to 400 points, risk control 220, markout quality 180 and competitive quoting 200. A square-root volume multiplier reaches one at the share target. The report compares the run to unchanged initial quotes on the same tape. A takeover instead uses the original run as its benchmark.
 
-The simulator models this explicitly. You'll see trades marked with a warning icon when they came from informed flow, and over time you'll start to notice the pattern in your P&L.
+## Develop
 
-### Inventory Management Through Skew
+Use Node 22.12 or newer and npm.
 
-The primary tool for managing inventory is skewing your quotes. If you're long and want to reduce, you shift your prices down (negative offset). This makes your bid less attractive and your offer more attractive, so you'll tend to sell more than you buy.
-
-It sounds obvious when explained, but the timing and magnitude of skew adjustments is where the skill comes in. Too aggressive and you give up edge. Too passive and your inventory runs away from you.
-
-### Volatility Regimes
-
-Markets aren't stationary. Sometimes things are calm and you can quote tight spreads and accumulate small profits. Other times volatility spikes, flow becomes one-sided, and you need to widen out and play defense.
-
-The simulator has events that change market conditions mid-level: volatility spikes, flow imbalances, reversals. Learning to recognize and adapt to regime changes is a big part of the skill.
-
-## The Campaign
-
-The simulator has a 12-level campaign organized into four tiers:
-
-### Tier 1: Basics (Levels 1-3)
-You start with training wheels. The true price is visible, there's no market impact, and order flow is simple. You learn the mechanics: how spreads work, how fills happen, how inventory accumulates, and how to use offset to flatten your book.
-
-### Tier 2: Inventory Management (Levels 4-6)
-Things get more interesting. You'll face imbalanced flow (70% of orders on one side), margin constraints, and events that flip the market direction mid-level. The focus is on skew — learning to aggressively attract the side you need to flatten.
-
-### Tier 3: Volatility (Levels 7-9)
-Now we add fog of war. You can't see the true price anymore — just your fills and an estimate. Competitors appear who might steal your flow if your quotes aren't competitive. Hedging instruments become available. Volatility spikes, price jumps, and clustered order flow all come into play.
-
-### Tier 4: Master Challenges (Levels 10-12)
-Everything at once. Tight inventory limits, multiple aggressive competitors, margin pressure, extreme events. The final level starts you with a position and throws multiple regime changes at you. These levels are hard — they're supposed to be.
-
-Each level has objectives (trade count, P&L targets, inventory limits) and star ratings based on performance quality. The feedback after each level explains what went well or poorly and reinforces the key concepts.
-
-## Sandbox Mode
-
-If you just want to experiment without objectives, there's a sandbox mode with full control over market parameters: volatility, order arrival rate, informed trader probability, market impact coefficients, etc. You can also connect to live Pyth price feeds if you want to trade against real price movements.
-
-## Technical Details
-
-### Price Model
-
-The simulation uses a microstructure model rather than simple GBM. It includes:
-
-- Mean reversion toward an anchor price (prevents unrealistic drift)
-- Occasional price jumps (modeling news/large orders)
-- Configurable volatility with realistic intraday scaling
-
-### Order Flow
-
-Order arrival follows a Hawkes process (self-exciting point process), which means trades cluster together — one trade increases the probability of more trades in the near term. This matches how real order flow behaves.
-
-Trade sizes are log-normally distributed rather than fixed, and the simulator tracks recent volatility to adjust flow dynamics.
-
-### Informed Traders
-
-Informed traders in the simulation use momentum signals with added noise. They're not omniscient — they have an edge, not perfect information. Their aggression scales with signal strength, and their trades cause larger market impact than uninformed flow.
-
-The key insight modeled here: at wide spreads, uninformed traders give up (the cost exceeds their expected value from trading), but informed traders persist because their edge exceeds the spread. This creates the adverse selection trap where wide spreads lead to more toxic fills.
-
-### Fill Logic
-
-When an order arrives, the simulator checks if your quote is within the order's aggression range. Queue position matters — more aggressive quotes (closer to fair value) get better queue priority. Partial fills are supported in later levels.
-
-Competitors can "steal" fills by having better prices than you. This creates realistic pressure to stay competitive rather than just quoting wide and hoping for the best.
-
-### P&L Attribution
-
-The simulator tracks P&L with granularity:
-
-- **Gross spread** — Theoretical half-spread captured per fill
-- **Slippage** — Losses from adverse selection (informed traders, bad timing)
-- **Realized spread** — Gross minus slippage (your actual edge)
-- **Inventory P&L** — Mark-to-market on open position
-- **Market impact costs** — Price moves caused by your trading
-
-This breakdown helps you understand where your edge is coming from (or leaking to).
-
-## What's Simplified
-
-This is an educational tool, not a production simulator. Some things are deliberately simplified:
-
-**Queue dynamics** — Real markets have complex queue priority (FIFO, pro-rata, various exchange rules). The simulation approximates this but doesn't model it precisely. In reality, queue position is everything.
-
-**Latency** — The simulation runs at human-playable speeds (100ms ticks). Real market making happens in microseconds. The "informed trader" advantage in real markets is often just speed, not information.
-
-**Multi-asset** — Real market makers trade portfolios and cross-hedge across correlated instruments. This simulator focuses on single-asset market making.
-
-**Options** — Most professional market making is in derivatives, where you're managing Greeks (delta, gamma, vega) rather than just inventory. That's a whole different curriculum.
-
-**Fees and regulations** — Exchange fees, clearing costs, position limits, and regulatory requirements aren't modeled.
-
-**Execution** — You can't "hit your own bid" or cross the spread to aggressively flatten. In reality, urgent inventory management often requires paying to trade.
-
-These simplifications are intentional — they keep the focus on the core concepts without overwhelming complexity. Once you have strong intuition for the basics, you're better positioned to learn the additional layers.
-
-## Running Locally
-
-```bash
-npm install
+```sh
+npm ci
 npm run dev
+npm test
+npm run build
+npm run preview
 ```
 
-The app runs at `http://localhost:5173` (or whatever port Vite assigns).
+Run `npx tsx tests/balance.ts` to compare three example policies on 64 seeds per scored desk. The engine tests cover priority, partial fills, delayed cancels, liquidation, block expiry, path independence, ledger reconciliation and replay identity.
 
-## Stack
+- `exchange/engine.ts` and `random.ts` implement the exchange. All internal prices and P&L use cents. The index is normalized to a one-for-one hedge.
+- `exchange/replay.ts` encodes settings and orders in URL fragments. Keep v1 engine and input semantics stable for shared links.
+- `exchange/world.ts` and `textures.ts` render the Three.js trading floor, procedural monitors and live chart. WebGL 2 enables full 3D. A reduced view uses a still from the scene and an equity-style line chart of price changes.
+- `exchange/main.ts`, `view.ts`, `icons.ts` and `style.css` handle UI, live play and review. `sound.ts` uses Web Audio for the mix, spatial fill cues and synthesized interface sounds.
+- The skyline was generated with OpenAI image generation. The score, ambient floor, effects and voice clips were made with ElevenLabs. Assets are served locally. No external AI services or keys are needed to play.
 
-- React + TypeScript
-- Vite for bundling
-- Tailwind CSS for styling
-- Recharts and Lightweight Charts for visualizations
-- Pyth Network integration for real-time prices (optional)
+## Release
 
-## What's Next
-
-Some things I'm thinking about adding:
-
-- Options market making levels (teaching delta hedging and gamma risk)
-- Multi-asset mode with correlated instruments
-- Replay mode to review your decisions
-- More detailed post-game analytics
-- Leaderboards for competitive play
-
-But honestly, the current version covers the fundamentals pretty well. If you go through all 12 levels and really understand why you succeeded or failed at each one, you'll have a solid foundation for thinking about market making.
-
----
-
-If you find this useful or have suggestions, I'd love to hear about it. This started as a learning project for myself and turned into something I think others might benefit from too.
-
+The Vercel project is `mm-learn` under `jay-wooow`. Production serves the contents of `dist/` at the domain root. Run tests and rebuild before deploying that static directory. The first release was uploaded directly. Pushing to GitHub does not automatically update this deployment.
