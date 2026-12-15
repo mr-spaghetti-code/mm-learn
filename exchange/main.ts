@@ -41,6 +41,9 @@ import { prefs, sound, save } from './sound'
 import { brand, icon, type Glyph } from './icons'
 import { symbols } from './textures'
 import { random } from './random'
+import { Tutorial } from './tutorial'
+import { tickerNote, tutorialView } from './tutorial-view'
+import './tutorial.css'
 
 const el = (id: string) => document.getElementById(id)!
 const app = el('app'),
@@ -85,7 +88,7 @@ function home() {
     <div class="title"><h1>Market<br><em>Maker</em></h1></div>
     <div class="tag">Market making simulator</div>
     <nav>
-      <button data-a="select" class="menu primary">${icon('Play', 22)}Start trading<span>${icon('ChevronsRight', 26)}</span></button>
+      <button data-a="begin" class="menu primary">${icon('Play', 22)}Start trading<span>${icon('ChevronsRight', 26)}</span></button>
       <button data-a="demo" class="menu" aria-haspopup="dialog">${icon('CirclePlay', 22)}Watch demo<span class="duration" aria-label="2 minutes">2:00</span></button>
       <button data-a="guide" class="menu">${icon('BookOpen', 22)}How to play<span>${icon('ChevronRight', 20)}</span></button>
       <button data-a="history" class="menu">${icon('Trophy', 22)}Desk records<span>${icon('ChevronRight', 20)}</span></button>
@@ -94,8 +97,10 @@ function home() {
   <div class="city">${icon('MapPin', 15)} New York <i></i><time id="clock"></time></div>${crawl()}`
   clock()
 }
-type Screen = 'home' | 'live' | 'review' | 'results'
+type Screen = 'home' | 'tutorial' | 'live' | 'review' | 'results'
 let screen: Screen = 'home'
+let practice: Tutorial
+let introduced = read('tutorial-v1', false)
 let popup = '',
   page = 0,
   returnTo = ''
@@ -109,16 +114,19 @@ let alternate: Market | undefined
 let playing = false,
   speed = 1,
   orderIndex = 0
+let waitingForOrder = false
 let saved = read<{ log: string; date: number; score: number; pnl: number }[]>('records', [])
 let config: Config = { desk: 0, seed: newSeed() }
 function newSeed() {
   return Math.floor(Math.random() * 36 ** 5)
 }
 function change(next: Screen) {
+  waitingForOrder = false
   app.classList.remove('depthmode')
   document.body.dataset.screen = screen = next
   if (floor) {
-    floor.play = next === 'live' || next === 'review'
+    floor.training = next === 'tutorial'
+    floor.play = floor.training || next === 'live' || next === 'review'
     floor.chart = null
   }
   sound.live = next === 'live'
@@ -175,7 +183,7 @@ function watchDemo() {
   const heading = overlay.querySelector('.modalhead h2')!
   video.muted = !prefs.sound
   video.onended = () => {
-    heading.innerHTML = cta('select', 'Start trading', 'Play')
+    heading.innerHTML = cta('begin', 'Start trading', 'Play')
   }
   video.onplay = () => {
     heading.textContent = 'Watch demo'
@@ -228,7 +236,64 @@ function select() {
   )
 }
 function manual() {
-  show('guide', 'How to play', lesson(page))
+  const practiceLink =
+    screen === 'home' && page === 0
+      ? `<button data-a="tutorial" class="practice-link">${icon('GraduationCap', 23)}${introduced ? 'Replay tutorial' : 'Try the interactive tutorial'}${icon('ArrowRight', 18)}</button>`
+      : ''
+  show('guide', 'How to play', practiceLink + lesson(page))
+}
+function begin() {
+  if (introduced) select()
+  else openTutorial()
+}
+function openTutorial() {
+  change('tutorial')
+  returnTo = ''
+  practice = new Tutorial()
+  app.innerHTML = `<div class="practice">
+    <header>${brand}<div class="tools">
+      <button data-a="skip" id="skip">Skip tutorial ${icon('SkipForward', 15)}</button>
+      <button id="mute" class="ib" data-a="sound" aria-label="Toggle sound">${icon(prefs.sound ? 'Volume2' : 'VolumeX')}</button>
+      ${btn('exit', 'X', 'Back to menu')}
+    </div></header>
+    <main id="exercise" aria-labelledby="practice-title"></main>
+    <div id="practice-ticker" aria-hidden="true"></div>
+  </div>`
+  paintTutorial()
+}
+function markIntroduced() {
+  introduced = true
+  save('tutorial-v1', true)
+}
+function paintTutorial() {
+  if (floor) floor.chart = practice.market.plot
+  el('exercise').innerHTML = tutorialView(practice)
+  put('practice-ticker', tickerNote(practice))
+  put('skip', practice.comparison ? 'Choose a desk' : 'Skip tutorial ' + icon('SkipForward', 15))
+  el('practice-title').focus({ preventScroll: true })
+  el('exercise').scrollTop = 0
+}
+function teach(action: string) {
+  const {
+    stage,
+    market: { trades },
+  } = practice
+  const prior = trades.length
+  practice.choose(action)
+  if (stage === practice.stage) {
+    put('practice-hint', practice.hint)
+    return
+  }
+  const next = practice.market
+  if (practice.comparison) {
+    markIntroduced()
+    sound.play('bell')
+  } else if (next.trades.length > prior && action !== 'back') {
+    const qty = next.trades.at(-1)!.qty
+    floor?.pulse(qty)
+    sound.play('fill', qty > 0 ? -0.52 : 0.52, qty > 0 ? 0.95 : 1.24)
+  }
+  paintTutorial()
 }
 function settings() {
   const range = (id: string, title: string, v: number) =>
@@ -298,11 +363,13 @@ function pause() {
   )
 }
 function start(cfg: Config, takeover = false) {
+  const firstShift = screen === 'tutorial' || (popup === 'pause' && !!el('layout'))
   alternate = takeover ? finished : undefined
   config = cfg
   if (!takeover) market = new Market(cfg)
   change('live')
-  ready = 3
+  waitingForOrder = firstShift
+  ready = firstShift ? 0 : 3
   acc = 0
   priorCount = market.trades.length
   coach = cfg.desk === 0 && !takeover ? 1 : 0
@@ -310,6 +377,14 @@ function start(cfg: Config, takeover = false) {
     market,
     `<div class="tools"><button id="mute" class="ib" data-a="sound" aria-label="Toggle sound">${icon(prefs.sound ? 'Volume2' : 'VolumeX')}</button>${btn('pause', 'Pause', 'Pause session')}</div>`,
   )
+  if (firstShift) {
+    const desk = app.querySelector('.desk')!
+    desk.classList.add('simple')
+    desk.insertAdjacentHTML(
+      'beforeend',
+      `<button id="layout" data-a="layout" aria-expanded="false">${icon('Layers', 16)}Full desk</button>`,
+    )
+  }
   sound.key(340, 0.23)
   draw()
 }
@@ -392,7 +467,10 @@ function signal() {
   let title = m.phase.title,
     note = m.phase.note
   if (coach) {
-    if (m.pulled) {
+    if (waitingForOrder) {
+      title = 'First shift · Clock paused'
+      note = `Trade ${m.spec.goal} shares and earn $${m.spec.target}. Adjust Spread with − to start.`
+    } else if (m.pulled) {
       title = 'Resume your quotes'
       note = 'Press Space or Resume to rejoin the order book.'
     } else if (coach === 1 && m.spread <= 6) {
@@ -416,7 +494,7 @@ function signal() {
         : 'Your book is balanced. Hedge the next position with H.'
     } else {
       title = '04 · Run the desk'
-      note = 'Center with C. Earn $35 on 950+ quote shares. Flatten crosses the spread and costs money.'
+      note = 'Watch net risk as orders come in. Your hedge stays in place until you change it.'
     }
   } else if (Math.abs(m.position) >= m.spec.limit * 0.92) {
     title = 'Stock limit near'
@@ -436,7 +514,7 @@ function draw() {
     el(id).className = cls
   }
   stat('mid', '$' + price(m.mid), tint(m.mid - m.origin))
-  stat('pnl', money(m.pnl), tint(m.pnl))
+  stat('pnl', money(m.pnl) + (el('layout') ? '<small> / $' + m.spec.target + '</small>' : ''), tint(m.pnl))
   put('vol', num(m.quoteVolume) + '<small> / ' + num(m.spec.goal) + '</small>')
   stat('net', String(signed(m.risk)), Math.abs(m.risk) > m.spec.limit * 0.68 ? 'dn' : '')
   stat(
@@ -477,7 +555,7 @@ function draw() {
   )
   put(
     'smallrisk',
-    `Stock ${signed(m.position)} &nbsp; Hedge ${signed(m.hedgePos)} &nbsp; Gap ${signed(gap)}¢`,
+    `Stock ${signed(m.position)} &nbsp; Hedge ${signed(m.hedgePos)}<span class="gap"> &nbsp; Gap ${signed(gap)}¢</span>`,
   )
   const quote = (label: string, n: number) => `<label>${label}</label><b>${n ? '$' + price(n) : 'Off'}</b>`
   put('bid', quote('Bid · Buy', m.bidPx))
@@ -542,7 +620,13 @@ function loop(now: number) {
   requestAnimationFrame(loop)
   const delta = Math.min(0.5, Math.max(0, (now - previous) / 1000))
   previous = now
-  if (document.hidden || popup || !(screen === 'live' || (screen === 'review' && playing))) return
+  if (
+    document.hidden ||
+    popup ||
+    waitingForOrder ||
+    !(screen === 'live' || (screen === 'review' && playing))
+  )
+    return
   if (ready > 0) {
     const prior = Math.ceil(ready)
     ready = Math.max(0, ready - delta)
@@ -588,6 +672,15 @@ function loop(now: number) {
 }
 function command(a: Action) {
   if (screen !== 'live' || popup || ready > 0) return
+  if (waitingForOrder) {
+    if (['hedge', 'flat', 'center', 'pass', 'take'].includes(a)) return
+    waitingForOrder = false
+    previous = performance.now()
+    sound.play('bell')
+    sound.say('open')
+  }
+  if (['smaller', 'bigger', 'flat', 'pull'].includes(a) && app.querySelector('.desk.simple'))
+    runAction('layout')
   market.act(a)
   if (coach === 2 && ((a === 'down' && market.position >= 0) || (a === 'up' && market.position <= 0)))
     coach = 3
@@ -607,6 +700,10 @@ function deskConfig() {
   return cfg
 }
 function runAction(a: string) {
+  if (screen === 'tutorial' && a.startsWith('try-')) {
+    teach(a.slice(4))
+    return
+  }
   if (actions.includes(a as Action)) {
     command(a as Action)
     return
@@ -625,6 +722,19 @@ function runAction(a: string) {
     return
   }
   switch (a) {
+    case 'begin':
+      begin()
+      break
+    case 'tutorial':
+      openTutorial()
+      break
+    case 'skip':
+      markIntroduced()
+      select()
+      break
+    case 'first-shift':
+      start({ desk: 0, seed: newSeed() })
+      break
     case 'demo':
       watchDemo()
       break
@@ -763,6 +873,13 @@ function runAction(a: string) {
     case 'depth':
       el('app').classList.toggle('depthmode')
       break
+    case 'layout': {
+      app.classList.remove('depthmode')
+      const simple = app.querySelector('.desk')!.classList.toggle('simple')
+      el('layout').setAttribute('aria-expanded', String(!simple))
+      put('layout', icon('Layers', 16) + (simple ? 'Full desk' : 'Simple desk'))
+      break
+    }
     case 'rewind':
       seek(0)
       break
@@ -846,6 +963,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase()
   if (k === 'escape') {
     if (popup) back()
+    else if (screen === 'tutorial') exit()
     else if (screen === 'live') pause()
     else if (screen === 'review') results()
     return
@@ -857,9 +975,13 @@ document.addEventListener('keydown', (e) => {
       runAction(k === 'arrowleft' ? 'prev' : 'next')
     return
   }
+  if (screen === 'tutorial') {
+    if (!e.repeat && keys[k]) teach(keys[k])
+    return
+  }
   if (screen === 'home' && k === 'enter' && !(e.target instanceof HTMLButtonElement)) {
     sound.init()
-    select()
+    begin()
   }
   if (screen === 'review' && k === ' ') {
     e.preventDefault()
@@ -880,7 +1002,9 @@ document.addEventListener('visibilitychange', () => {
 })
 function openLink() {
   alternate = undefined
-  if (location.hash.startsWith('#desk=')) {
+  if (location.hash === '#tutorial') {
+    openTutorial()
+  } else if (location.hash.startsWith('#desk=')) {
     try {
       config = decode(location.hash.slice(6) + '-').config
       change('home')

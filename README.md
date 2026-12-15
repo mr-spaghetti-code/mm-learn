@@ -8,9 +8,13 @@ The original application is preserved in [classic](classic/README.md). Its depen
 
 ## Start here
 
+The first time you select **Start trading**, a [hands-on tutorial](https://mm-learn-beta.vercel.app/#tutorial) walks you through a quote, a round trip and a hedge. The market waits for each choice. You can go back and compare outcomes without affecting your records. **Skip tutorial** goes straight to desk selection. The browser remembers a finish or skip, and **How to play** lets you replay the tutorial.
+
+Choose **Start Opening bell** at the end to try a fresh 60-second shift. The clock waits for your first adjustment. **Full desk** reveals the order book and additional controls. On phones, tap **Book** in the full view for depth and positions.
+
 Select **Watch demo** on the main menu for a two-minute walkthrough with English captions. It follows a trade from bid to ask, then replays a news event with an index hedge. [Try the same market on tape DOME](https://mm-learn-beta.vercel.app/#desk=v1_3_638438).
 
-Choose **Opening bell** for a guided minute. A customer selling to your bid adds stock. A buyer lifting your ask removes it. Tighten to win priority, then skew lower to sell inventory or higher to buy it back. Hedge net exposure with the index or pay to cross the stock book. The closing bell liquidates both positions.
+A customer selling to your bid adds stock. A buyer lifting your ask removes it. Tighten to win priority, then skew lower to sell inventory or higher to buy it back. Hedge net exposure with the index or pay to cross the stock book. The closing bell liquidates both positions.
 
 | Control | Action |
 | --- | --- |
@@ -24,7 +28,7 @@ Choose **Opening bell** for a guided minute. A customer selling to your bid adds
 | Y / N | Take or decline the current block |
 | P / Esc | Pause the desk |
 
-On a phone, tap **Book** to inspect depth and positions. Point to a candle for its one-second prices and matched volume. Select **How to play** for trading examples. Music and voice start after interaction. Audio, camera motion and render quality are adjustable in Settings.
+Point to a candle for its one-second prices and matched volume. Select **How to play** for trading examples. Music and voice start after interaction. Audio, camera motion and render quality are adjustable in Settings.
 
 ## Run a challenge
 

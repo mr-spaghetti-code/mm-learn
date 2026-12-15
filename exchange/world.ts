@@ -34,6 +34,7 @@ export class Floor {
   motion = true
   quality = 1
   play = false
+  training = false
   chart: Plot | null = null
   transition = 0
   time = 0
@@ -565,7 +566,7 @@ export class Floor {
       obj.mirror.material = color.reflect
       obj.mirror.scale.set(0.23, 2.77, 1)
       obj.mirror.position.set(x, 1.44, z + 1.19)
-      if (this.hovering && plot) {
+      if (this.hovering && plot && !this.training) {
         const xy = obj.body.position.clone().applyMatrix4(this.chartGroup.matrixWorld).project(this.camera)
         const diff = Math.hypot(((xy.x / 2 - this.mx) * this.w) / 17, ((xy.y / 2 + this.my) * this.h) / 65)
         if (diff < distance) {
@@ -641,8 +642,9 @@ export class Floor {
     this.py = smooth(this.py, this.motion ? this.my : 0, k)
     const p = this.transition,
       mobile = aspect < 0.92
-    const cx = mobile ? 0.5 : 0.687 - 0.187 * p
-    const cy = mobile ? 0.299 + 0.085 * p : 0.5 - 0.05 * p
+    const compactLesson = this.training && (mobile || (w <= 760 && h >= 600))
+    const cx = compactLesson ? 0.5 : this.training ? 0.715 : mobile ? 0.5 : 0.687 - 0.187 * p
+    const cy = compactLesson ? 0.24 : this.training ? 0.485 : mobile ? 0.299 + 0.085 * p : 0.5 - 0.05 * p
     const factor = Math.max(1, (mobile ? 0.99 : 1.43) / aspect)
     this.camera.fov = (2 * Math.atan(0.319 * factor * (1 - 0.096 * p)) * 180) / Math.PI
     this.camera.position.set(
