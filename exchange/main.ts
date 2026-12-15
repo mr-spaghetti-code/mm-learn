@@ -679,7 +679,7 @@ function command(a: Action) {
     sound.play('bell')
     sound.say('open')
   }
-  if (['smaller', 'bigger', 'flat', 'pull'].includes(a) && app.querySelector('.desk.simple'))
+  if (['smaller', 'bigger', 'flat'].includes(a) && app.querySelector('.desk.simple'))
     runAction('layout')
   market.act(a)
   if (coach === 2 && ((a === 'down' && market.position >= 0) || (a === 'up' && market.position <= 0)))
