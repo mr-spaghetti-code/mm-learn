@@ -1,6 +1,6 @@
 # Market Maker
 
-[Play the game](https://mm-learn-beta.vercel.app) · [Try The Combine on tape ALPHA](https://mm-learn-beta.vercel.app/#desk=v1_3_17808958)
+[Play the game](https://mm-learn-beta.vercel.app) · [Enter The Pit](https://mm-learn-beta.vercel.app/#pit) · [Try The Combine on tape ALPHA](https://mm-learn-beta.vercel.app/#desk=v1_3_17808958)
 
 Market Maker is an independent educational simulation. You run a desk for one fictional stock and a correlated index. Compete with other quotes, decide when to take an incoming block and manage what you carry into the close. The market runs in your browser. Every price, print and event is synthetic.
 
@@ -29,6 +29,28 @@ A customer selling to your bid adds stock. A buyer lifting your ask removes it. 
 | P / Esc | Pause the desk |
 
 Point to a candle for its one-second prices and matched volume. Select **How to play** for trading examples. Music and voice start after interaction. Audio, camera motion and render quality are adjustable in Settings.
+
+## The Pit
+
+[Try to beat the $38.70 model](https://mm-learn-beta.vercel.app/#pit=quant-s4e23d14e15f25e14d14e26k16g1) or open **The Pit** for the daily match. Everyone gets the same daily deal, which changes at midnight in New York. **Shuffle** deals a fresh match. Play untimed or choose **15s Blitz** to lock in the current quote when time runs out.
+
+You and a rival quote separate copies of the same orders. The higher net profit over three hands wins. Each hand draws five distinct cards from 1 through 10. Two start face up. Set a firm bid and ask for three clients, read their responses, then see another card. All three rounds settle at the same payout.
+
+| Hand | Payout |
+| --- | --- |
+| Sum | The total of all five cards |
+| Call | $10 plus the amount by which the total exceeds the strike |
+| Digital | $20 if the total reaches the strike, $10 otherwise |
+
+The strike is the expected total given the first two cards, rounded to a whole number. Street is the expected payout given all public cards, rounded to the nearest $0.50. Your private signal calls the last card high (6–10) or low (1–5) correctly 80% of the time. Vector, the systematic rival, uses public cards and its own orders without that signal.
+
+Each client independently has the displayed chance of knowing the payout. Informed clients trade only at a strict profit. Other clients choose a side using the displayed liquidity mix. Their limit is uniformly one to eight ticks above Street for a buyer or below for a seller. Each round costs $0.10 times squared ending inventory, including the last round. Inventory resets at settlement.
+
+Drag the price markers or use A/D for bid and the left/right arrows for ask. Press Enter to quote. Once per hand you can scan the odds for a round (S) and double size for a round (X). Try asking why a buyer taking your ask should change your estimate of fair value. Even a pass can carry information.
+
+After settlement, open **Pricing lab**. Each of the 210 price pairs uses the same size and starting inventory. Compare expected profit using only information available before the quote with realized profit against the same clients. The model weights possible deals by the signal and by the likelihood of earlier fills and passes. Downside statistics include the average profit in the worst 5% of outcomes. The best immediate quote can still lose money, and the comparison omits how a different inventory or new information would change later decisions.
+
+Export settled hands as JSON or share a finished match to let someone compete against your nine recorded quotes. The last 30 results stay on this device. Challenge links are replayable and editable. Treat them as practice and discussion prompts.
 
 ## Run a challenge
 
@@ -62,6 +84,9 @@ npm run preview
 
 Run `npx tsx tests/balance.ts` to compare three example policies on 64 seeds per scored desk. The engine tests cover priority, partial fills, delayed cancels, liquidation, block expiry, path independence, ledger reconciliation and replay identity.
 
+Run `npx tsx tests/pit-balance.ts` for a 600-match simulation comparing unchanged quotes with a model that uses the private signal, order history and selective sizing. Both face Vector. This model computes the distribution on every quote. The in-game scan is limited to one round per hand. Add `QUANT` as an argument to reproduce the linked challenge.
+
+- `exchange/pit/game.ts` implements the card deals, client model, Bayesian pricing, inventory charges, tail risk and challenge format. Pit prices use dollars. `table.ts` renders the 3D table, `desk.ts` manages play and `review.ts` builds the pricing lab.
 - `exchange/engine.ts` and `random.ts` implement the exchange. All internal prices and P&L use cents. The index is normalized to a one-for-one hedge.
 - `exchange/replay.ts` encodes settings and orders in URL fragments. Keep v1 engine and input semantics stable for shared links.
 - `exchange/world.ts` and `textures.ts` render the Three.js trading floor, procedural monitors and live chart. WebGL 2 enables full 3D. A reduced view uses a still from the scene and an equity-style line chart of price changes.

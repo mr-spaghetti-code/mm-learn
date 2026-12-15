@@ -44,6 +44,7 @@ import { random } from './random'
 import { Tutorial } from './tutorial'
 import { tickerNote, tutorialView } from './tutorial-view'
 import './tutorial.css'
+import { Pit, pitMark } from './pit/desk'
 
 const el = (id: string) => document.getElementById(id)!
 const app = el('app'),
@@ -90,6 +91,7 @@ function home() {
     <nav>
       <button data-a="begin" class="menu primary">${icon('Play', 22)}Start trading<span>${icon('ChevronsRight', 26)}</span></button>
       <button data-a="demo" class="menu" aria-haspopup="dialog">${icon('CirclePlay', 22)}Watch demo<span class="duration" aria-label="2 minutes">2:00</span></button>
+      <button data-a="pit" class="menu pit-entry">${pitMark}The Pit<span class="duration">PRO</span></button>
       <button data-a="guide" class="menu">${icon('BookOpen', 22)}How to play<span>${icon('ChevronRight', 20)}</span></button>
       <button data-a="history" class="menu">${icon('Trophy', 22)}Desk records<span>${icon('ChevronRight', 20)}</span></button>
     </nav>
@@ -97,7 +99,8 @@ function home() {
   <div class="city">${icon('MapPin', 15)} New York <i></i><time id="clock"></time></div>${crawl()}`
   clock()
 }
-type Screen = 'home' | 'tutorial' | 'live' | 'review' | 'results'
+let pit: Pit | undefined
+type Screen = 'pit' | 'home' | 'tutorial' | 'live' | 'review' | 'results'
 let screen: Screen = 'home'
 let practice: Tutorial
 let introduced = read('tutorial-v1', false)
@@ -120,7 +123,14 @@ let config: Config = { desk: 0, seed: newSeed() }
 function newSeed() {
   return Math.floor(Math.random() * 36 ** 5)
 }
+function enterPit(code = '') {
+  change('pit')
+  returnTo = ''
+  pit = new Pit(app, floor, exit, code)
+}
 function change(next: Screen) {
+  pit?.destroy()
+  pit = undefined
   waitingForOrder = false
   app.classList.remove('depthmode')
   document.body.dataset.screen = screen = next
@@ -679,8 +689,7 @@ function command(a: Action) {
     sound.play('bell')
     sound.say('open')
   }
-  if (['smaller', 'bigger', 'flat'].includes(a) && app.querySelector('.desk.simple'))
-    runAction('layout')
+  if (['smaller', 'bigger', 'flat'].includes(a) && app.querySelector('.desk.simple')) runAction('layout')
   market.act(a)
   if (coach === 2 && ((a === 'down' && market.position >= 0) || (a === 'up' && market.position <= 0)))
     coach = 3
@@ -722,6 +731,9 @@ function runAction(a: string) {
     return
   }
   switch (a) {
+    case 'pit':
+      enterPit()
+      break
     case 'begin':
       begin()
       break
@@ -960,6 +972,7 @@ const keys: Record<string, Action> = {
 }
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (pit) return pit.key(e)
   const k = e.key.toLowerCase()
   if (k === 'escape') {
     if (popup) back()
@@ -1002,7 +1015,9 @@ document.addEventListener('visibilitychange', () => {
 })
 function openLink() {
   alternate = undefined
-  if (location.hash === '#tutorial') {
+  if (location.hash === '#pit' || location.hash.startsWith('#pit=')) {
+    enterPit(location.hash.slice(5))
+  } else if (location.hash === '#tutorial') {
     openTutorial()
   } else if (location.hash.startsWith('#desk=')) {
     try {

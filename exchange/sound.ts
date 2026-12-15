@@ -100,6 +100,33 @@ class Mix {
     s.connect(g).connect(p).connect(this.effects!)
     s.start()
   }
+  // Filtered paper noise follows the staggered card deal in the Pit.
+  private paper?: AudioBuffer
+  deal(count: number) {
+    const ctx = this.ac
+    if (!ctx || !prefs.sound || !this.effects) return
+    if (!this.paper) {
+      const buf = ctx.createBuffer(1, Math.round(0.15 * ctx.sampleRate), ctx.sampleRate)
+      const data = buf.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+      this.paper = buf
+    }
+    for (let i = 0; i < count; i++) {
+      const now = ctx.currentTime + i * 0.064,
+        node = ctx.createBufferSource()
+      node.buffer = this.paper
+      const filter = ctx.createBiquadFilter(),
+        gain = ctx.createGain()
+      filter.type = 'bandpass'
+      filter.frequency.setValueAtTime(3400 + i * 140, now)
+      filter.frequency.exponentialRampToValueAtTime(470, now + 0.12)
+      gain.gain.setValueAtTime(0.0001, now)
+      gain.gain.linearRampToValueAtTime(0.145, now + 0.009)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14)
+      node.connect(filter).connect(gain).connect(this.effects)
+      node.start(now)
+    }
+  }
   key(f = 600, length = 0.07, volume = 0.065) {
     const c = this.ac
     if (!c || !prefs.sound) return

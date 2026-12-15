@@ -1,3 +1,4 @@
+import type { PitTable } from './pit/table'
 import type { Bar, Plot } from './engine'
 import { random } from './random'
 import * as T from 'three'
@@ -35,6 +36,7 @@ export class Floor {
   quality = 1
   play = false
   training = false
+  cardTable?: PitTable
   chart: Plot | null = null
   transition = 0
   time = 0
@@ -633,6 +635,11 @@ export class Floor {
         Math.min(window.devicePixelRatio, Math.sqrt(2450000 / (w * h))) * this.quality,
       )
       this.renderer.setSize(w, h)
+    }
+    if (this.cardTable) {
+      this.tip.hidden = true
+      this.cardTable.draw(this.renderer, now, w, h, this.motion)
+      return
     }
     this.time += dt * (this.motion ? 1 : 0)
     const t = this.time,
