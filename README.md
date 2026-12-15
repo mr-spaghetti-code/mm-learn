@@ -32,6 +32,10 @@ Point to a candle for its one-second prices and matched volume. Select **How to 
 
 ## The Pit
 
+[Play the guided first hand](https://mm-learn-beta.vercel.app/#pit=learn) or choose **Guided first hand** in the lobby. It uses a fixed, untimed practice deal. Estimate the value of the hidden cards, scan a private signal, then adjust your ask. Two clients buy from you. Use their orders and a pass to update the price and adjust both sides to buy back the position. Set your own final prices and size.
+
+Choose **Why?** while quoting for the math behind the current estimate. **Back** lets you retry earlier decisions. After settlement, compare expected and actual profit, try a different last quote or open **Review pricing**. Practice stays out of History. Finishing or skipping the lesson promotes regular play in the lobby on this device. You can replay the lesson at any time. It leaves the selected daily deal, challenge and clock settings intact.
+
 [Try to beat the $38.70 model](https://mm-learn-beta.vercel.app/#pit=quant-s4e23d14e15f25e14d14e26k16g1) or open **The Pit** for the daily match. Everyone gets the same daily deal, which changes at midnight in New York. **Shuffle** deals a fresh match. Play untimed or choose **15s Blitz** to lock in the current quote when time runs out.
 
 You and a rival quote separate copies of the same orders. The higher net profit over three hands wins. Each hand draws five distinct cards from 1 through 10. Two start face up. Set a firm bid and ask for three clients, read their responses, then see another card. All three rounds settle at the same payout.

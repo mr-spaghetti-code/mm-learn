@@ -13,6 +13,7 @@ import {
   doubled,
   encodeMatch,
   evaluate,
+  initialQuote,
   missed,
   play,
   position,
@@ -25,7 +26,19 @@ import {
   valid,
 } from './game'
 import { dollars, inspect, line, pair, pnl, prints, px, rate, signedCash, summary, whatIf } from './review'
+import {
+  type Stage,
+  stages,
+  practiceHand,
+  goal,
+  quiz,
+  hasControls,
+  answerFeedback,
+  lessonRounds,
+} from './lesson'
+import { progress, lessonPanel, liveCoach, debrief, explain } from './coach'
 import './pit.css'
+import './lesson.css'
 
 const $ = (id: string) => document.getElementById(id)!
 const button = (a: string, label: string, g?: Glyph, cls = '') =>
@@ -85,6 +98,8 @@ const refLabel = (h: Hand) => {
 let table: PitTable | undefined
 
 export class Pit {
+  private stage?: Stage
+  private introduced = read('pit-lesson-v1', false)
   private seed = day()
   private blitz = false
   private hands: Hand[] = []
@@ -133,7 +148,7 @@ export class Pit {
     private leave: () => void,
     code: string,
   ) {
-    if (code)
+    if (code && code !== 'learn')
       try {
         const match = decodeMatch(code)
         if (match.quotes.length !== 0 && match.quotes.length !== 9) throw Error()
@@ -149,7 +164,8 @@ export class Pit {
     this.app.addEventListener('pointermove', this.pointer)
     this.app.addEventListener('lostpointercapture', this.release)
     this.timer = window.setInterval(() => this.clock(), 80)
-    this.lobby()
+    if (code === 'learn') this.teach()
+    else this.lobby()
   }
   destroy() {
     this.alive = false
@@ -161,10 +177,10 @@ export class Pit {
     this.dialog?.close()
     if (this.floor) this.floor.cardTable = undefined
   }
-  private shell(content: string, bar: string, faces: number[], fresh: boolean) {
-    this.app.innerHTML = `<div class="pit ${this.mode}">
+  private shell(content: string, bar: string, faces: number[], fresh: boolean, silent = false) {
+    this.app.innerHTML = `<div class="pit ${this.mode} ${this.stage ? 'learning ph-' + this.stage : ''}">
    <div class="pt-top"><button class="pt-brand" data-p="home" aria-label="The Pit lobby">${pitMark}The Pit</button>
-   ${bar}<div class="pt-tools">${this.mode !== 'lobby' ? tool('tape', 'View all fills', 'History') : ''}${button('rules', 'Rules', 'BookOpen', 'pt-rules')}
+   ${bar}<div class="pt-tools">${this.stage ? button('skip-hand', this.mode === 'settled' ? 'Lobby' : 'Skip lesson', undefined, 'ph-skip') : ''}${this.mode !== 'lobby' ? tool('tape', 'View all fills', 'History') : ''}${button('rules', 'Rules', 'BookOpen', 'pt-rules')}
    <button class="ib" id="mute" data-a="sound" aria-label="Toggle sound">${icon(prefs.sound ? 'Volume2' : 'VolumeX', 18)}</button>
    ${tool('quit', 'Exit The Pit', 'X')}</div></div>
    ${content}<dialog class="pt-dialog" aria-labelledby="pt-dialogtitle"></dialog></div>`
@@ -178,9 +194,12 @@ export class Pit {
       this.close()
     }
     this.app.querySelector('.pit')!.scrollTop = 0
-    sound.deal(fresh ? 5 : 1)
+    if (!silent) sound.deal(fresh ? 5 : 1)
   }
   private lobby() {
+    this.stage = undefined
+    this.locked = 0
+    this.dragged = ''
     this.mode = 'lobby'
     this.expiry = 0
     this.turns = blank()
@@ -188,6 +207,19 @@ export class Pit {
     const daily = this.seed === day(),
       opponent = this.ghost
     const personal = this.archive.find((x) => x.code.startsWith(this.seed.toString(36) + '-'))
+    const teachFirst = !this.introduced && daily && !opponent
+    const lesson = button(
+      'lesson',
+      'Guided first hand',
+      'GraduationCap',
+      teachFirst ? 'action primary' : 'ph-secondary',
+    )
+    const playButton = button(
+      'deal',
+      opponent ? 'Play challenge' : daily ? 'Play daily match' : 'Deal cards',
+      'Play',
+      teachFirst ? 'ph-secondary' : 'action primary',
+    )
     const kind = opponent ? 'Player challenge' : daily ? 'Daily match' : 'Open table'
     this.shell(
       `<div class="pt-lobby">
@@ -197,8 +229,9 @@ export class Pit {
     </div><div id="pt-cards" role="img"></div>
     <div class="pt-launch">
       <div class="pt-tour">Sum ${icon('ChevronRight', 16)} Call ${icon('ChevronRight', 16)} Digital</div>
+      ${teachFirst ? lesson : ''}
       <div class="pt-race">${opponent ? `<small>Matched rules · ${this.blitz ? '15s Blitz' : 'Untimed'}</small>` : button('pace', 'Untimed', 'Clock3', !this.blitz ? 'chosen' : '') + button('pace-fast', '15s Blitz', 'Activity', this.blitz ? 'chosen' : '')}</div>
-      ${button('deal', opponent ? 'Play challenge' : daily ? 'Play daily match' : 'Deal cards', 'Play', 'action primary')}
+      ${playButton}${teachFirst ? '' : lesson}
       <div class="pt-links">${daily || opponent ? button('new', 'Shuffle', 'RotateCcw') : button('daily', 'Daily', 'Clock3')}${button('share', 'Invite', 'Share2')}${button('history', 'History', 'History')}</div>
       <small id="pt-copy">${this.error || (personal ? 'Last result ' + signedCash(personal.profit) + ' · ' : '') + '9 quotes · ' + uid(this.seed)}</small>
     </div></div>`,
@@ -207,7 +240,36 @@ export class Pit {
       true,
     )
   }
+  private teach() {
+    this.stage = 'price'
+    this.hands = [practiceHand()]
+    this.other = play(this.hands)
+    this.hand = 0
+    this.turns = blank()
+    this.mode = 'trade'
+    this.scanned = -1
+    this.next()
+  }
+  private rememberLesson() {
+    this.introduced = true
+    save('pit-lesson-v1', true)
+  }
+  private rewind() {
+    if (!this.stage || this.stage === 'price') return
+    this.stage = stages[stages.indexOf(this.stage) - 1]
+    const restored = this.trades.splice(lessonRounds[this.stage])[0]
+    if (restored) this.quote = { ...restored.quote }
+    this.scanned = this.stage === 'price' || this.stage === 'signal' ? -1 : 0
+    this.mode = 'trade'
+    this.locked = 0
+    this.dragged = ''
+    this.draw(true)
+  }
+  private ready() {
+    return !this.stage || goal(this.stage, this.quote) === 'quote'
+  }
   private start() {
+    this.stage = undefined
     this.hands = deal(this.seed)
     this.turns = blank()
     this.other = play(this.hands, this.ghost?.quotes)
@@ -221,7 +283,7 @@ export class Pit {
     if (!this.alive || this.dialog?.open || this.mode !== 'trade') return
     if (this.locked && performance.now() >= this.locked) {
       const submit = this.app.querySelector<HTMLButtonElement>('[data-p="lock"]')
-      if (submit) submit.disabled = false
+      if (submit) submit.disabled = !this.ready()
       this.locked = 0
     }
     if (!this.expiry) return
@@ -238,14 +300,14 @@ export class Pit {
     if (!t) this.lock()
   }
   private next() {
-    const mid = this.flow.mid
-    this.quote = { bid: mid - 2, ask: mid + 2, size: 1 }
+    this.quote = initialQuote(this.flow)
     this.locked = performance.now() + (prefs.motion ? 520 : 180)
-    this.expiry = this.blitz ? this.locked + 15000 : 0
+    this.expiry = this.blitz && !this.stage ? this.locked + 15000 : 0
     this.draw()
   }
   private lock() {
-    if (this.mode !== 'trade' || performance.now() < this.locked || this.dialog?.open) return
+    if (this.mode !== 'trade' || performance.now() < this.locked || this.dialog?.open || !this.ready())
+      return
     const t = trade(this.h, this.trades, this.quote)
     this.trades.push(t)
     this.dragged = ''
@@ -256,6 +318,10 @@ export class Pit {
           else sound.key(265, 0.06, 0.026)
         }
       }, i * 115)
+    if (this.stage) {
+      this.stage = this.trades.length === 1 ? 'flow' : this.trades.length === 2 ? 'free' : 'result'
+      if (this.stage === 'result') this.rememberLesson()
+    }
     if (this.trades.length < 3) {
       this.next()
       return
@@ -293,7 +359,7 @@ export class Pit {
        })
        .join('')}</div>`
   }
-  private draw() {
+  private draw(silent = false) {
     const h = this.h,
       settled = this.mode === 'settled',
       n = this.trades.length
@@ -305,9 +371,11 @@ export class Pit {
     const wire = h.high ? 'High · 6–10' : 'Low · 1–5'
     const last = this.trades.at(-1)
     const fee = this.trades.reduce((n, t) => n + t.fee, 0)
-    const bar = `<div class="pt-score"><div>${note('You')}${pnl(total(you))}</div><span>vs</span><div>${note(this.rival)}${pnl(total(they))}</div></div>`
+    const bar = this.stage
+      ? progress(this.stage)
+      : `<div class="pt-score"><div>${note('You')}${pnl(total(you))}</div><span>vs</span><div>${note(this.rival)}${pnl(total(they))}</div></div>`
     const center = `<div class="pt-center"><div class="pt-contract">
-     ${note('Hand 0' + (this.hand + 1) + ' / 03 &nbsp; · &nbsp; ' + (settled ? 'Settled' : 'Quote 0' + (n + 1) + ' / 03'))}
+     ${this.stage ? note('Practice · ' + (settled ? 'Settled' : 'Quote 0' + (n + 1) + ' / 03')) : note('Hand 0' + (this.hand + 1) + ' / 03 &nbsp; · &nbsp; ' + (settled ? 'Settled' : 'Quote 0' + (n + 1) + ' / 03'))}
      <h2>${h.terms.product}${h.terms.product !== 'Sum' ? ' <em>· ' + h.terms.strike + '</em>' : ''}</h2>
      <p>${refLabel(h)}</p>
    </div>
@@ -319,13 +387,15 @@ export class Pit {
          '</b><i></i> Pays <b class="gold">' +
          dollars(h.value) +
          '</b>'
-       : 'Visible <b>' +
-         visible.reduce((a, b) => a + b, 0) +
-         '</b><i></i>Street <b>' +
-         dollars(this.flow.mid) +
-         '</b><i></i>Lots <b>' +
-         signed(position(this.trades)) +
-         '</b>'
+       : this.stage === 'price'
+         ? 'Cards 1–10 <i></i> No repeats'
+         : 'Visible <b>' +
+           visible.reduce((a, b) => a + b, 0) +
+           '</b><i></i>Street <b>' +
+           dollars(this.flow.mid) +
+           '</b><i></i>Lots <b>' +
+           signed(position(this.trades)) +
+           '</b>'
    }</div>
    </div>`
     const side = settled
@@ -336,14 +406,28 @@ export class Pit {
     const status = !settled
       ? `<div class="pt-status" id="pt-status">${last ? `<div class="pt-prints">${prints(last)}</div> Fee ${dollars(last.fee)}` : 'Cards 1–10, no repeats. Quote both sides for three clients.'}</div>`
       : ''
+    let lower: string
+    if (this.stage) {
+      const buttons = settled
+        ? `<div class="pt-actions">${button('lesson', 'Replay hand', 'RotateCcw')}${button('round-2', 'Review pricing', 'ChartNoAxesColumn')}${button('deal', this.ghost ? 'Play challenge' : this.seed === day() ? 'Play daily match' : 'Play match', 'Play', 'action primary')}</div>`
+        : ''
+      lower =
+        lessonPanel(this.stage, this.trades, buttons) + (hasControls(this.stage) ? this.controls() : '')
+    } else lower = settled ? this.receipt(you, they) : status + this.controls()
     this.shell(
-      `<div class="pt-floor">${side}${center}${this.tape()}</div>
-     ${settled ? this.receipt(you, they) : status + this.controls()}
+      `<div class="pt-floor">${this.stage === 'price' ? '' : side}${center}${this.stage && n === 0 ? '' : this.tape()}</div>
+     ${lower}
      <small id="pt-copy"></small>`,
       bar,
       faces,
-      n === 0,
+      n === 0 && !silent,
+      silent,
     )
+    if (this.stage) {
+      if (settled) $('ph-review').innerHTML = debrief(h, this.trades)
+      $('ph-title').focus({ preventScroll: true })
+      if (!hasControls(this.stage)) return
+    }
     if (!settled) {
       this.update()
       this.clock()
@@ -373,7 +457,7 @@ export class Pit {
     return `<div class="pt-pad"><div class="pt-adjust">
      ${stepper('bid', 'Buy', 'b')}${stepper('ask', 'Sell', 'a')}
      <button data-p="size" id="pt-size">${note('Size')}<b></b></button>
-     <button data-p="lock" disabled class="action primary">Quote ${this.blitz ? '<span id="pt-clock"></span>' : icon('ChevronsRight', 20)}</button>
+     <button data-p="lock" disabled class="action primary">Quote ${this.blitz && !this.stage ? '<span id="pt-clock"></span>' : icon('ChevronsRight', 20)}</button>
     </div>
     <div class="pt-ruler" id="pt-ruler" aria-hidden="true">${Array.from({ length: 21 }, (_, i) => `<i><span>${px(this.flow.mid + tick * (i - radius))}</span></i>`).join('')}</div>
     <div class="pt-base"><span id="pt-spread"></span><span>2× size once per hand</span><span>$0.10 × net lots² per quote</span></div></div>`
@@ -391,8 +475,12 @@ export class Pit {
     const size = $('pt-size') as HTMLButtonElement
     size.querySelector('b')!.textContent = q.size + '×'
     size.classList.toggle('doubled', q.size === 2)
-    size.disabled = doubled(this.trades)
-    size.setAttribute('aria-label', size.disabled ? 'Double size spent' : 'Toggle double size')
+    const fixed = !!this.stage && this.stage !== 'free'
+    size.disabled = fixed || doubled(this.trades)
+    size.setAttribute(
+      'aria-label',
+      fixed ? 'Single lots for this step' : size.disabled ? 'Double size spent' : 'Toggle double size',
+    )
     size.setAttribute('aria-pressed', String(q.size === 2))
     for (const [id, off] of [
       ['b-', i === 0],
@@ -400,9 +488,21 @@ export class Pit {
       ['b+', i + 1 === j],
       ['a-', i + 1 === j],
     ] as const)
-      this.app.querySelector<HTMLButtonElement>('[data-p="' + id + '"]')!.disabled = off
+      this.app.querySelector<HTMLButtonElement>('[data-p="' + id + '"]')!.disabled =
+        off || (this.stage === 'ask' && id.startsWith('b'))
     $('pt-spread').textContent = dollars(q.ask - q.bid) + ' spread'
     this.app.querySelector<HTMLButtonElement>('[data-p="scan"]')!.disabled = this.scanned >= 0
+    if (this.stage) {
+      const target = goal(this.stage, q)
+      const card = this.app.querySelector<HTMLElement>('.pt-pad')!
+      card.dataset.target = target
+      const down = target === 'bid' ? q.bid > 27.5 : this.stage === 'ask' && q.ask > 31
+      card.dataset.direction = down ? 'down' : 'up'
+      this.app.querySelector<HTMLButtonElement>('[data-p="lock"]')!.disabled =
+        !this.ready() || performance.now() < this.locked
+      $('ph-live').innerHTML = liveCoach(this.stage, this.h, this.trades, q)
+      return
+    }
     if (this.scanned === this.trades.length) {
       const m = posterior(this.h, this.trades),
         p = evaluate(m, f, q, position(this.trades))
@@ -413,9 +513,10 @@ export class Pit {
   }
   private adjust(cmd: string) {
     const trial = cmd.startsWith('trial-')
-    if (!trial && this.mode !== 'trade') return
+    if (!trial && (this.mode !== 'trade' || (this.stage && !hasControls(this.stage)))) return
     const q = trial ? this.trial! : this.quote
     const side = cmd.at(-2) === 'b' ? 'bid' : 'ask'
+    if (!trial && this.stage === 'ask' && side === 'bid') return
     const next = { ...q, [side]: q[side] + (cmd.endsWith('+') ? tick : -tick) }
     const f = trial ? this.hands[Math.floor(this.reviewAt / 3)].bursts[this.reviewAt % 3].flow : this.flow
     if (valid(f, next, false)) {
@@ -439,7 +540,9 @@ export class Pit {
       Math.min(radius, Math.floor(((e.clientX - box.left) * 21) / box.width) - radius),
     )
     const value = this.flow.mid + idx * tick
-    if (!this.dragged) this.dragged = value <= (this.quote.bid + this.quote.ask) / 2 ? 'bid' : 'ask'
+    if (!this.dragged)
+      this.dragged =
+        this.stage === 'ask' ? 'ask' : value <= (this.quote.bid + this.quote.ask) / 2 ? 'bid' : 'ask'
     const newQuote = { ...this.quote, [this.dragged]: value }
     if (valid(this.flow, newQuote, false)) {
       this.quote = newQuote
@@ -466,10 +569,11 @@ export class Pit {
     if (!entry) return
     this.reviewAt = i
     this.trial = entry.quote
+    const rival = this.stage ? 'Vector' : this.rival
     this.modal(
       'Pricing lab',
-      inspect(this.hands, this.turns, this.other, i, this.rival) +
-        button('export', 'Export settled hands', 'Download', 'pt-download'),
+      inspect(this.hands, this.turns, this.other, i, rival) +
+        (this.stage ? '' : button('export', 'Export settled hands', 'Download', 'pt-download')),
     )
   }
   private simulate(q: Quote) {
@@ -535,6 +639,11 @@ export class Pit {
     }
   }
   private exit(home: boolean) {
+    if (this.stage) {
+      if (home) this.lobby()
+      else this.leave()
+      return
+    }
     if (this.mode === 'lobby' || this.final) {
       if (!home) this.leave()
       else this.lobby()
@@ -571,10 +680,41 @@ export class Pit {
     this.action(cmd)
   }
   private action(cmd: string) {
+    if (cmd.startsWith('pick-') && this.stage && quiz(this.stage)) {
+      const feedback = answerFeedback(this.stage, +cmd.slice(5))
+      if (feedback) {
+        $('ph-answer').textContent = feedback
+        this.app.querySelector('[data-p="' + cmd + '"]')?.classList.add('ph-miss')
+        sound.key(244, 0.1)
+      } else {
+        this.stage = this.stage === 'price' ? 'signal' : 'cover'
+        sound.key(880, 0.13)
+        this.draw(true)
+      }
+      return
+    }
     if (cmd.startsWith('round-')) return this.report(+cmd.slice(6))
     if (cmd.startsWith('log-')) return this.restore(+cmd.slice(4))
     if (cmd.endsWith('+') || cmd.endsWith('-')) return this.adjust(cmd)
     switch (cmd) {
+      case 'why':
+        if (this.stage && hasControls(this.stage))
+          this.modal(
+            'Behind the price',
+            explain(this.h, this.trades, this.quote) +
+              button('close', 'Back to the hand', 'ArrowLeft', 'action primary'),
+          )
+        break
+      case 'lesson':
+        this.teach()
+        break
+      case 'skip-hand':
+        this.rememberLesson()
+        this.lobby()
+        break
+      case 'back-step':
+        this.rewind()
+        break
       case 'deal':
         this.start()
         break
@@ -635,6 +775,15 @@ export class Pit {
         this.lock()
         break
       case 'scan':
+        if (this.stage) {
+          if (this.stage === 'signal') {
+            this.stage = 'ask'
+            this.scanned = 0
+            sound.key(840, 0.12)
+            this.draw(true)
+          }
+          break
+        }
         if (this.mode === 'trade' && this.scanned < 0) {
           this.scanned = this.trades.length
           this.app.querySelector('[data-p="scan"]')!.innerHTML = icon('Crosshair', 17) + ' Scan active'
@@ -643,7 +792,7 @@ export class Pit {
         }
         break
       case 'size':
-        if (this.mode === 'trade' && !doubled(this.trades)) {
+        if (this.mode === 'trade' && (!this.stage || this.stage === 'free') && !doubled(this.trades)) {
           this.quote.size = 3 - this.quote.size
           this.update()
         }

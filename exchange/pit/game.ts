@@ -202,6 +202,7 @@ export function grid(model: Bucket[], flow: Flow, size: number, inventory: numbe
 export function optimum(model: Bucket[], flow: Flow, size: number, inventory: number) {
   return grid(model, flow, size, inventory).reduce((a, b) => (b.edge > a.edge + 1e-9 ? b : a))
 }
+export const initialQuote = (flow: Flow): Quote => ({ bid: flow.mid - 2, ask: flow.mid + 2, size: 1 })
 export const doubled = (turns: Turn[]) => turns.some((t) => t.quote.size === 2)
 export const position = (turns: Turn[]) => turns.at(-1)?.net ?? 0
 export const total = (turns: Turn[]) => sum(turns.map((t) => t.profit))
