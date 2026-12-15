@@ -32,9 +32,15 @@ Point to a candle for its one-second prices and matched volume. Select **How to 
 
 ## The Pit
 
-[Play the guided first hand](https://mm-learn-beta.vercel.app/#pit=learn) or choose **Guided first hand** in the lobby. It uses a fixed, untimed practice deal. Estimate the value of the hidden cards, scan a private signal, then adjust your ask. Two clients buy from you. Use their orders and a pass to update the price and adjust both sides to buy back the position. Set your own final prices and size.
+Choose a contract in the lobby and press **Guided hand**. The three untimed lessons run in order, or you can jump straight to [Sum](https://mm-learn-beta.vercel.app/#pit=learn), [Call](https://mm-learn-beta.vercel.app/#pit=learn-call) or [Digital](https://mm-learn-beta.vercel.app/#pit=learn-digital).
 
-Choose **Why?** while quoting for the math behind the current estimate. **Back** lets you retry earlier decisions. After settlement, compare expected and actual profit, try a different last quote or open **Review pricing**. Practice stays out of History. Finishing or skipping the lesson promotes regular play in the lobby on this device. You can replay the lesson at any time. It leaves the selected daily deal, challenge and clock settings intact.
+- **Sum** teaches expected value, the private signal, and how buys and passes change a quote.
+- **Call** teaches why the average bonus matters. Reprice after a low card cuts the upside, sell out of a long position, then protect your ask as another high payout becomes more likely.
+- **Digital** teaches how to price the probability of reaching the strike. Watch the chance of a $20 payout change and test when widening both sides can beat trading.
+
+Choose **Why?** for the math behind your quote. In the last round of Call and Digital, select **Try cards** to compare all six possible final cards and the profit on either side of your market. It leaves the actual card hidden. **Back** lets you retry earlier decisions. After settlement, compare expected and actual profit, retry the last quote, open **Review pricing** or continue to the next hand.
+
+Each lesson uses a fixed deal and the normal pricing and execution engine. Practice stays out of History. The browser remembers completed lessons and keeps your selected daily deal, challenge and clock settings intact.
 
 [Try to beat the $38.70 model](https://mm-learn-beta.vercel.app/#pit=quant-s4e23d14e15f25e14d14e26k16g1) or open **The Pit** for the daily match. Everyone gets the same daily deal, which changes at midnight in New York. **Shuffle** deals a fresh match. Play untimed or choose **15s Blitz** to lock in the current quote when time runs out.
 

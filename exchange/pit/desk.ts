@@ -4,6 +4,7 @@ import type { Floor } from '../world'
 import { drawFallback, PitTable } from './table'
 import {
   type Hand,
+  type Product,
   type Turn,
   type Quote,
   type Match,
@@ -31,12 +32,15 @@ import {
   stages,
   practiceHand,
   goal,
+  instruction,
+  fixedSide,
   quiz,
   hasControls,
   answerFeedback,
   lessonRounds,
 } from './lesson'
 import { progress, lessonPanel, liveCoach, debrief, explain } from './coach'
+import { exploreCard, payoutChart } from './contracts'
 import './pit.css'
 import './lesson.css'
 
@@ -100,6 +104,9 @@ let table: PitTable | undefined
 export class Pit {
   private stage?: Stage
   private introduced = read('pit-lesson-v1', false)
+  private completed = read<Partial<Record<Product, boolean>>>('pit-practice', {})
+  private product: Product =
+    products.find((p) => !this.completed[p] && (p !== 'Sum' || !this.introduced)) ?? 'Sum'
   private seed = day()
   private blitz = false
   private hands: Hand[] = []
@@ -148,7 +155,9 @@ export class Pit {
     private leave: () => void,
     code: string,
   ) {
-    if (code && code !== 'learn')
+    const direct =
+      products.find((p) => code === 'learn-' + p.toLowerCase()) ?? (code === 'learn' ? 'Sum' : undefined)
+    if (code && !direct)
       try {
         const match = decodeMatch(code)
         if (match.quotes.length !== 0 && match.quotes.length !== 9) throw Error()
@@ -164,7 +173,7 @@ export class Pit {
     this.app.addEventListener('pointermove', this.pointer)
     this.app.addEventListener('lostpointercapture', this.release)
     this.timer = window.setInterval(() => this.clock(), 80)
-    if (code === 'learn') this.teach()
+    if (direct) this.teach(direct)
     else this.lobby()
   }
   destroy() {
@@ -208,12 +217,15 @@ export class Pit {
       opponent = this.ghost
     const personal = this.archive.find((x) => x.code.startsWith(this.seed.toString(36) + '-'))
     const teachFirst = !this.introduced && daily && !opponent
-    const lesson = button(
-      'lesson',
-      'Guided first hand',
-      'GraduationCap',
-      teachFirst ? 'action primary' : 'ph-secondary',
-    )
+    const picker = `<div class="pc-select" role="group" aria-label="Choose a guided hand">${products.map((p) => `<button data-p="select-${p}" aria-pressed="${this.product === p}">${this.completed[p] ? icon('Check', 14) : ''}${p}</button>`).join('')}</div>`
+    const lesson =
+      picker +
+      button(
+        'lesson',
+        'Guided hand · ' + this.product,
+        'GraduationCap',
+        teachFirst ? 'action primary' : 'ph-secondary',
+      )
     const playButton = button(
       'deal',
       opponent ? 'Play challenge' : daily ? 'Play daily match' : 'Deal cards',
@@ -228,7 +240,6 @@ export class Pit {
       <p>Price a five-card hand. Some clients know the payout. Outtrade ${opponent ? 'the challenger' : 'Vector'} on the same orders.</p>
     </div><div id="pt-cards" role="img"></div>
     <div class="pt-launch">
-      <div class="pt-tour">Sum ${icon('ChevronRight', 16)} Call ${icon('ChevronRight', 16)} Digital</div>
       ${teachFirst ? lesson : ''}
       <div class="pt-race">${opponent ? `<small>Matched rules · ${this.blitz ? '15s Blitz' : 'Untimed'}</small>` : button('pace', 'Untimed', 'Clock3', !this.blitz ? 'chosen' : '') + button('pace-fast', '15s Blitz', 'Activity', this.blitz ? 'chosen' : '')}</div>
       ${playButton}${teachFirst ? '' : lesson}
@@ -236,13 +247,14 @@ export class Pit {
       <small id="pt-copy">${this.error || (personal ? 'Last result ' + signedCash(personal.profit) + ' · ' : '') + '9 quotes · ' + uid(this.seed)}</small>
     </div></div>`,
       note('Market maker'),
-      [3, 8, 0, 0, 0],
+      [...practiceHand(this.product).cards.slice(0, 2), 0, 0, 0],
       true,
     )
   }
-  private teach() {
+  private teach(product: Product = this.product) {
+    this.product = product
     this.stage = 'price'
-    this.hands = [practiceHand()]
+    this.hands = [practiceHand(product)]
     this.other = play(this.hands)
     this.hand = 0
     this.turns = blank()
@@ -253,6 +265,10 @@ export class Pit {
   private rememberLesson() {
     this.introduced = true
     save('pit-lesson-v1', true)
+    if (this.stage === 'result') {
+      this.completed[this.product] = true
+      save('pit-practice', this.completed)
+    }
   }
   private rewind() {
     if (!this.stage || this.stage === 'price') return
@@ -266,7 +282,7 @@ export class Pit {
     this.draw(true)
   }
   private ready() {
-    return !this.stage || goal(this.stage, this.quote) === 'quote'
+    return !this.stage || goal(this.stage, this.quote, this.product) === 'quote'
   }
   private start() {
     this.stage = undefined
@@ -408,14 +424,27 @@ export class Pit {
       : ''
     let lower: string
     if (this.stage) {
+      const next = products[products.indexOf(this.product) + 1]
+      const playLabel = this.ghost
+        ? 'Play challenge'
+        : this.seed === day()
+          ? 'Play daily match'
+          : 'Play match'
       const buttons = settled
-        ? `<div class="pt-actions">${button('lesson', 'Replay hand', 'RotateCcw')}${button('round-2', 'Review pricing', 'ChartNoAxesColumn')}${button('deal', this.ghost ? 'Play challenge' : this.seed === day() ? 'Play daily match' : 'Play match', 'Play', 'action primary')}</div>`
+        ? `<div class="pt-actions ${next ? 'pc-more' : ''}">${button('lesson', 'Replay hand', 'RotateCcw')}${button('round-2', 'Review pricing', 'ChartNoAxesColumn')}${button('deal', playLabel, 'Play', next ? '' : 'action primary')}${next ? button('next-hand', 'Next · ' + next, 'ArrowRight', 'action primary') : ''}</div>`
         : ''
       lower =
-        lessonPanel(this.stage, this.trades, buttons) + (hasControls(this.stage) ? this.controls() : '')
+        lessonPanel(this.stage, h, this.trades, buttons) + (hasControls(this.stage) ? this.controls() : '')
     } else lower = settled ? this.receipt(you, they) : status + this.controls()
+    const chart =
+      this.stage && this.product !== 'Sum' && (this.stage === 'signal' || hasControls(this.stage))
+    const sidebar = chart
+      ? payoutChart(h, this.trades, this.scanned >= 0)
+      : this.stage && n === 0
+        ? ''
+        : this.tape()
     this.shell(
-      `<div class="pt-floor">${this.stage === 'price' ? '' : side}${center}${this.stage && n === 0 ? '' : this.tape()}</div>
+      `<div class="pt-floor">${this.stage === 'price' ? '' : side}${center}${sidebar}</div>
      ${lower}
      <small id="pt-copy"></small>`,
       bar,
@@ -489,15 +518,15 @@ export class Pit {
       ['a-', i + 1 === j],
     ] as const)
       this.app.querySelector<HTMLButtonElement>('[data-p="' + id + '"]')!.disabled =
-        off || (this.stage === 'ask' && id.startsWith('b'))
+        off || id[0] === fixedSide(this.product, this.stage)?.[0]
     $('pt-spread').textContent = dollars(q.ask - q.bid) + ' spread'
     this.app.querySelector<HTMLButtonElement>('[data-p="scan"]')!.disabled = this.scanned >= 0
     if (this.stage) {
-      const target = goal(this.stage, q)
+      const move = instruction(this.stage, q, this.product)
       const card = this.app.querySelector<HTMLElement>('.pt-pad')!
-      card.dataset.target = target
-      const down = target === 'bid' ? q.bid > 27.5 : this.stage === 'ask' && q.ask > 31
-      card.dataset.direction = down ? 'down' : 'up'
+      card.dataset.fixed = fixedSide(this.product, this.stage) ?? ''
+      card.dataset.target = move?.side ?? 'quote'
+      card.dataset.direction = move?.down ? 'down' : 'up'
       this.app.querySelector<HTMLButtonElement>('[data-p="lock"]')!.disabled =
         !this.ready() || performance.now() < this.locked
       $('ph-live').innerHTML = liveCoach(this.stage, this.h, this.trades, q)
@@ -516,7 +545,7 @@ export class Pit {
     if (!trial && (this.mode !== 'trade' || (this.stage && !hasControls(this.stage)))) return
     const q = trial ? this.trial! : this.quote
     const side = cmd.at(-2) === 'b' ? 'bid' : 'ask'
-    if (!trial && this.stage === 'ask' && side === 'bid') return
+    if (!trial && side === fixedSide(this.product, this.stage)) return
     const next = { ...q, [side]: q[side] + (cmd.endsWith('+') ? tick : -tick) }
     const f = trial ? this.hands[Math.floor(this.reviewAt / 3)].bursts[this.reviewAt % 3].flow : this.flow
     if (valid(f, next, false)) {
@@ -540,9 +569,16 @@ export class Pit {
       Math.min(radius, Math.floor(((e.clientX - box.left) * 21) / box.width) - radius),
     )
     const value = this.flow.mid + idx * tick
-    if (!this.dragged)
-      this.dragged =
-        this.stage === 'ask' ? 'ask' : value <= (this.quote.bid + this.quote.ask) / 2 ? 'bid' : 'ask'
+    if (!this.dragged) {
+      const fixed = fixedSide(this.product, this.stage)
+      this.dragged = fixed
+        ? fixed === 'bid'
+          ? 'ask'
+          : 'bid'
+        : value <= (this.quote.bid + this.quote.ask) / 2
+          ? 'bid'
+          : 'ask'
+    }
     const newQuote = { ...this.quote, [this.dragged]: value }
     if (valid(this.flow, newQuote, false)) {
       this.quote = newQuote
@@ -680,8 +716,24 @@ export class Pit {
     this.action(cmd)
   }
   private action(cmd: string) {
+    if (cmd.startsWith('select-') && this.mode === 'lobby') {
+      const product = products.find((p) => p === cmd.slice(7))
+      if (product && product !== this.product) {
+        this.product = product
+        this.lobby()
+        this.app.querySelector<HTMLButtonElement>('[data-p="' + cmd + '"]')?.focus({ preventScroll: true })
+      }
+      return
+    }
+    if (cmd.startsWith('rank-') && this.stage === 'free' && this.dialog?.open) {
+      this.dialog
+        .querySelectorAll('button[data-p^=rank-]')
+        .forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-p') === cmd)))
+      $('pc-outcome').innerHTML = exploreCard(this.h, this.trades, this.quote, Number(cmd.slice(5)))
+      return
+    }
     if (cmd.startsWith('pick-') && this.stage && quiz(this.stage)) {
-      const feedback = answerFeedback(this.stage, +cmd.slice(5))
+      const feedback = answerFeedback(this.stage, +cmd.slice(5), this.product)
       if (feedback) {
         $('ph-answer').textContent = feedback
         this.app.querySelector('[data-p="' + cmd + '"]')?.classList.add('ph-miss')
@@ -705,6 +757,11 @@ export class Pit {
               button('close', 'Back to the hand', 'ArrowLeft', 'action primary'),
           )
         break
+      case 'next-hand': {
+        const next = products[products.indexOf(this.product) + 1]
+        if (this.stage === 'result' && next) this.teach(next)
+        break
+      }
       case 'lesson':
         this.teach()
         break

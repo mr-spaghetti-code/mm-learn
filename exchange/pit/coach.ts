@@ -11,7 +11,8 @@ import {
   posterior,
   position,
 } from './game'
-import { answers, goal, hasControls, quiz, reading, stages, type Stage } from './lesson'
+import { contractLessons, contractCoaching, contractMath } from './contracts'
+import { questions, goal, hasControls, quiz, reading, stages, type Stage } from './lesson'
 import { dollars, prints, pnl, rate } from './review'
 
 const headings: Record<Stage, string> = {
@@ -33,21 +34,28 @@ export function progress(stage: Stage) {
     <span>${n + 1} / ${stages.length}</span></div>`
 }
 
-export function lessonPanel(stage: Stage, turns: Turn[], actions = '') {
+export function lessonPanel(stage: Stage, h: Hand, turns: Turn[], actions = '') {
+  const product = h.terms.product
+  const lesson = product === 'Sum' ? undefined : contractLessons[product]
+  const title = lesson && stage !== 'result' ? lesson.titles[stage] : headings[stage]
+
   const prev = turns.at(-1)
   const lastPrints = prev
     ? `<div class="ph-trades"><span>You</span><div class="pt-prints">${prints(prev)}</div></div>`
     : ''
   let content = ''
   if (quiz(stage)) {
-    const text =
-      stage === 'price'
+    const text = lesson
+      ? lesson[stage]
+      : stage === 'price'
         ? 'The contract pays $1 per point across five cards. The 3 and 8 add up to <b>$11</b>. The other eight possible cards average <b>$5.50</b> each. With three hidden, what’s a fair price?'
         : `Two clients bought at <b>${dollars(prev!.quote.ask)}</b>. A third passed. You sold twice. Some buyers know the payout. With the new 6 already counted, how should those buys move your estimate?`
-    content = `<p>${text}</p><div class="ph-choices">${answers[stage].map((s, i) => `<button data-p="pick-${i}">${s}</button>`).join('')}</div>
+    content = `<p>${text}</p><div class="ph-choices">${questions[product][stage].answers.map((s, i) => `<button data-p="pick-${i}">${s}</button>`).join('')}</div>
     <div role="status" id="ph-answer"></div>`
   } else if (stage === 'signal') {
-    content = `<p><b>$11 + 3 × $5.50 = $27.50.</b> That’s Street, the public estimate. Your private signal says the last card is high (6–10). It’s right 80% of the time, so your estimate should rise.</p>
+    content = lesson
+      ? `<p>${lesson.signal}</p>${hint('Tap <b>Scan odds</b> to factor in the last-card signal.')}`
+      : `<p><b>$11 + 3 × $5.50 = $27.50.</b> That’s Street, the public estimate. Your private signal says the last card is high (6–10). It’s right 80% of the time, so your estimate should rise.</p>
     ${hint('Tap <b>Scan odds</b> to see by how much. You get one scan per hand.')}`
   } else if (hasControls(stage)) {
     content = '<div id="ph-live" aria-live="polite" aria-atomic="true"></div>'
@@ -55,14 +63,19 @@ export function lessonPanel(stage: Stage, turns: Turn[], actions = '') {
     content = '<div id="ph-review"></div>' + actions
   }
   return `<section class="ph-card" aria-labelledby="ph-title">
-    <div class="ph-heading"><h3 id="ph-title" tabindex="-1">${headings[stage]}</h3>
-    <div class="ph-nav">${hasControls(stage) ? '<button data-p="why">Why?</button>' : ''}
+    <div class="ph-heading"><h3 id="ph-title" tabindex="-1">${title}</h3>
+    <div class="ph-nav">${hasControls(stage) ? `<button data-p="why">${lesson && stage === 'free' ? 'Try cards' : 'Why?'}</button>` : ''}
     ${stage === 'price' ? '<span class="pt-micro">Untimed · No score</span>' : `<button data-p="back-step">${icon('ArrowLeft', 15)}${stage === 'result' ? 'Try last quote again' : 'Back'}</button>`}</div></div>
     ${lastPrints}${content}</section>`
 }
 
 export function liveCoach(stage: Stage, h: Hand, turns: Turn[], q: Quote) {
-  const { fair, beforeFlow, current: now, opening, single } = reading(h, turns, q)
+  const info = reading(h, turns, q)
+  if (h.terms.product !== 'Sum') {
+    const { stats, detail, action } = contractCoaching(stage, h, turns, q, info)
+    return `<div class="ph-stats">${stats.map(([key, val]) => stat(key, val)).join('')}</div><p>${detail}</p>${hint(action)}`
+  }
+  const { fair, beforeFlow, current: now, opening, single } = info
   const target = goal(stage, q)
   const sale = now.ifSold
   let stats: string, detail: string, action: string
@@ -117,13 +130,20 @@ export function liveCoach(stage: Stage, h: Hand, turns: Turn[], q: Quote) {
 
 export function debrief(h: Hand, turns: Turn[]) {
   const [first, second, last] = turns
-  const roundTrip = 2 * (first.quote.ask - second.quote.bid)
+  const firstNet = first.profit + second.profit
+  const roundTrip = firstNet + first.fee + second.fee
   const fees = turns.reduce((s, t) => s + t.fee, 0)
   const base = initialQuote(h.bursts[2].flow)
   const alternative = settle(h.bursts[2], base, h.value, last.before)
   const { opening } = reading(h, turns.slice(0, 2), last.quote)
-  return `<div class="ph-stats">${stat('First two rounds', pnl(roundTrip - first.fee - second.fee))}${stat('Last quote', pnl(last.profit))}${stat('Net after fees', pnl(total(turns)))}</div>
-    <p>One early buyer knew it would pay <b>${dollars(h.value)}</b>. You sold two at ${dollars(first.quote.ask)} and bought them back at ${dollars(second.quote.bid)}, earning <b>${dollars(roundTrip)}</b> before fees. Total fees were ${dollars(fees)}.</p>
+  const recap =
+    h.terms.product === 'Call'
+      ? `The 9 took the total to 31. The $3 bonus made the Call worth <b>${dollars(h.value)}</b>. You bought two at ${dollars(first.quote.bid)} and sold both at ${dollars(second.quote.ask)}.`
+      : h.terms.product === 'Digital'
+        ? `The 6 took the total to exactly 28. That paid <b>$20</b>. A 5 would have paid $10. You sold one at ${dollars(first.quote.ask)} and bought back at ${dollars(second.quote.bid)}.`
+        : `One early buyer knew it would pay <b>${dollars(h.value)}</b>. You sold two at ${dollars(first.quote.ask)} and bought them back at ${dollars(second.quote.bid)}, earning <b>${dollars(roundTrip)}</b> before fees.`
+  return `<div class="ph-stats">${stat('First two rounds', pnl(firstNet))}${stat('Last quote', pnl(last.profit))}${stat('Net after fees', pnl(total(turns)))}</div>
+    <p>${recap} Total fees were ${dollars(fees)}.</p>
     <div class="ph-compare"><span>Last quote</span><span>Expected</span><span>Actual</span>
     <b>Default · 1×</b>${pnl(opening.edge)}${pnl(alternative.profit)}
     <b>Yours · ${last.quote.size}×</b>${pnl(last.edge)}${pnl(last.profit)}</div>
@@ -133,6 +153,7 @@ export function debrief(h: Hand, turns: Turn[]) {
 // Hold the newly exposed cards fixed while attributing the order-flow update.
 // Only responses from earlier rounds are observable.
 export function explain(h: Hand, turns: Turn[], q: Quote) {
+  if (h.terms.product !== 'Sum') return contractMath(h, turns, q)
   const n = turns.length
   const cards = h.cards.slice(0, 2 + n)
   const { current, fair, beforeFlow } = reading(h, turns, q)
